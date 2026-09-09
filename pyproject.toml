@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gstripe"
-version = "1.0.0"
+version = "1.0.1"
 authors = [
     { name = "Michał Denkiewicz", email = "michal.denkiewicz@datascience.edu.pl" },
 ]
