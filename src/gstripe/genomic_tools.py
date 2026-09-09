@@ -76,7 +76,7 @@ def read_raw_contacts_from_bedpe(
             break        
     # check if line contains a header
     try:
-        _, c1, c2, *_ = line.split()
+        _, c1, c2, *_ = line.split(sep=sep)
     except ValueError:
         raise ValueError(f'Malformed line {skiprows}: "{line}"')
     try:
@@ -90,7 +90,7 @@ def read_raw_contacts_from_bedpe(
     if petcount_col == -1:
         petcount_col = None
         if first_line is not None:
-            header_cols = first_line.split()
+            header_cols = first_line.split(sep=sep)
             for col in _CANDIDATE_PETCOUNT_COLS:
                 if col in header_cols:
                     petcount_col = header_cols.index(col)

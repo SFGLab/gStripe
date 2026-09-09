@@ -891,10 +891,17 @@ class GraphStripeCaller(Task):
         if graphs is None:
             with self.timer('processing raw interactions') as t:
                 if bedpe_df is None:                
+                    if loops_file.endswith('.csv'):
+                        t.print(f'Treating {loops_file} as comma-separated.')
+                        sep = ','
+                    else:
+                        t.print(f'Treating {loops_file} as whitespace-separated.')
+                        sep = None
                     bedpe_df = read_raw_contacts_from_bedpe(
                         loops_file,
                         skiprows=self.skiprows,
-                        petcount_col=self.petcount_col
+                        petcount_col=self.petcount_col,
+                        sep=sep
                     )
                     t.finished(f'Read {len(bedpe_df)} intearctions from "{loops_file}"')
                 bedpe_df = self.prepare_interactions(bedpe_df)
