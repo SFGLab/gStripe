@@ -892,6 +892,9 @@ class MinQueue(object):
     def __len__(self):
         return len(self._arr)
 
+    def __iter__(self):
+        return ((key, value) for value, key in self._arr)
+
     def __str__(self):
         return f'MinQueue[{self._arr}]'
     

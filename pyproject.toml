@@ -6,11 +6,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gstripe"
-version = "1.0.1"
+version = "1.2.0"
 authors = [
     { name = "Michał Denkiewicz", email = "michal.denkiewicz@datascience.edu.pl" },
 ]
-description = "Graph-based stripe caller using chromain interaction data."
+description = "Graph-based stripe caller using chromatin interaction data."
 readme = "README.md"
 requires-python = ">=3.10"
 license = {file = "LICENSE.txt"}
@@ -32,10 +32,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+compare = ["pyranges1>=1.4.2,<2"]
 test = [
+    "pyranges1>=1.4.2,<2",
     "pytest"
 ]
-stats = [    
+stats = [
+    "pyranges1>=1.4.2,<2",
     "hic-straw >= 1.3.1"
 ]
 

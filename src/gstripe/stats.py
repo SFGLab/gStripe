@@ -8,7 +8,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-import hicstraw
 from matplotlib import ticker
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.gridspec import GridSpec
@@ -20,6 +19,7 @@ from gstripe.genomic_tools import Region
 from pandas import DataFrame, Series
 
 from .ranges import RangeSeries, overlapping_pairs_grouped
+from .comparison import compare_stripe_sets, compare_striping_domain_sets
 
 JUICER_COORD_COLS = ['chr', 'pos1', 'pos2', 'chr2', 'pos3', 'pos4']
 
@@ -532,24 +532,8 @@ def compare_stripes_single(
         ax=None,
         legend=True
 ):
-    sdf, sr = stripe_regions(stripes)
-    inner_on = as_list(inner_on)
-    mdf = merge_ranges_single(sdf, sr, by=by, on=on, inner_on=inner_on, ids=ids, tolerance=tolerance)
-    comp_df = count_overlaps_single(mdf, sdf.reset_index(), by=by, on=on, ids=ids)
-    cnt_tab = mapping_table(comp_df.reset_index(), by_A=by, on_A=on, prop=False)
-    if ax is None:
-        ax = plt.gca()
-    if by_types is not None:
-        idxs = list(comp_df.index.names)
-        comp_df = comp_df.reset_index()
-        for _name, _type in zip(idxs, by_types):
-            comp_df[_name] = comp_df[_name].astype(_type)
-        comp_df = comp_df.set_index(idxs)    
-    comp_df = comp_df.sort_index()
-    heatmap_ax = mapping_heatmap(
-        comp_df.reset_index(), by_A=by, on_A=on, exclude_diagonal=False, ax=ax, legend=legend
-    )
-    return mdf, comp_df, cnt_tab, heatmap_ax
+    return _compare_single(compare_stripe_sets, stripes, by, on, tolerance, ids,
+                           inner_on, by_types, ax, legend)
 
 
 def compare_striping_domains_single(
@@ -560,29 +544,26 @@ def compare_striping_domains_single(
         ax=None,
         legend=True
 ):
-    by = as_list(by)
-    on = as_list(on)    
-    inner_on = as_list(inner_on)
-    cc = ['start', 'end']
-    sdf0, sr0 = stripe_regions(stripes, coord_cols=cc)
-    sdf0 = sdf0.sort_values(on + inner_on + cc)
-    sr0 = sr0(sdf0)    
-    sr = sr0.groupby(by + on + inner_on, observed=False).union_self()
-    new_index = pd.MultiIndex.from_frame(
-        sr.index.to_frame(index=False).rename_axis(ids).reset_index())
-    sr = sr.set_index(new_index)
-    sdf = sr.to_frame()
-    mdf = merge_ranges_single(sdf, sr, by=by, on=on, inner_on=inner_on, ids=ids, tolerance=tolerance)
-    comp_df = count_overlaps_single(mdf, sdf.reset_index(), by=by, on=on, ids=ids)
+    return _compare_single(compare_striping_domain_sets, stripes, by, on, tolerance, ids,
+                           inner_on, by_types, ax, legend)
+
+
+def _compare_single(compare, stripes, by, on, tolerance, ids, inner_on, by_types, ax, legend):
+    result = compare(stripes_dataframe(stripes), by_A=by, on_A=on, ids=ids,
+                     inner_on=inner_on, tolerance=tolerance)
+    keys = [k + suffix for suffix in ('_A', '_B') for k in as_list(on) + as_list(by)]
+    comp_df = result.counts.set_index(keys)
+    mdf = result.pairs
     cnt_tab = mapping_table(comp_df.reset_index(), by_A=by, on_A=on, prop=False)
     if ax is None:
         ax = plt.gca()
-    if by_types is not None:        
-        idxs = list(comp_df.index.names)        
+    if by_types is not None:
+        idxs = list(comp_df.index.names)
         comp_df = comp_df.reset_index()
         for _name, _type in zip(idxs, by_types):
             comp_df[_name] = comp_df[_name].astype(_type)
         comp_df = comp_df.set_index(idxs)
+    comp_df = comp_df.sort_index()
     heatmap_ax = mapping_heatmap(
         comp_df.reset_index(), by_A=by, on_A=on, exclude_diagonal=False, ax=ax, legend=legend
     )
@@ -931,7 +912,7 @@ class HiCHeatmap(object):
                     coords = coords[1], coords[0], coords[3], coords[2]
                 color_val = cmap((sf[color][i] - clim[0]) / (clim[1] - clim[0]))
                 self.line(*coords, linewidth=linewidth, color=color_val, alpha=alpha)
-            txt = f"{stripe.id}({sf['stripe_score'][-1]:.2f}|{sf['worst_gap_score'].mean():.2f}|{sf['cross_score'].mean():.2f}|{sf['orientation_score'].max():.1f})"
+            txt = f"{stripe.id}({sf['stripe_score'][-1]:.2f}|{sf['worst_gap_score'].mean():.2f}|{stripe.aggregate_cross_score:.2f}|{sf['orientation_score'].max():.1f})"
             self.text(stripe.leafs_end, pos, txt,
                       ha='left' if stripe.direction == 'R' else 'right', va='center',
                       fontsize='x-small', fontweight='normal')
@@ -1018,6 +999,7 @@ class HiCPlotter(object):
         if path in self._hic_files:
             hic_file = self._hic_files[path]
         else:
+            import hicstraw
             hic_file = hicstraw.HiCFile(path)
             self._hic_files[path] = hic_file
         hm = HiCHeatmap(hic_file, region)
